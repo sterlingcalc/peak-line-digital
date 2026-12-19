@@ -364,12 +364,13 @@
       @media (max-width: 540px) { .two { grid-template-columns: 1fr; } }
       .enq-out { display: none; margin-top: 4px; }
       .enq-out.show { display: block; }
-      .enq-out textarea {
-        width: 100%; font: inherit; font-size: 14.5px; color: var(--ink);
-        background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 13px 14px; min-height: 150px;
+      .enq-out p {
+        font-size: 15.5px; color: var(--ink); background: var(--surface-2);
+        border: 1px solid var(--line); border-radius: 10px; padding: 13px 14px;
       }
-      .copy-row { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
-      .copy-status { font-size: 14px; color: var(--accent-strong); font-weight: 600; }
+      form.enq.sent > *:not(.enq-out) { display: none; }
+      .enq-status { font-size: 14px; color: var(--accent-strong); font-weight: 600; }
+      .enq-status:empty { display: none; }
 
       footer.site {
         margin-top: 84px; border-top: 1px solid var(--line); background: var(--surface);
@@ -656,14 +657,18 @@
           <div class="enquiry">
             <div class="left">
               <h3>Two minutes, plain words</h3>
-              <p>Fill this in and it writes your enquiry out for you, ready to copy and send. Tell us your trade and roughly how many calls you reckon you miss in a week — that's enough to start.</p>
+              <p>Fill this in and press send — your enquiry comes straight to us. Tell us your trade and roughly how many calls you reckon you miss in a week — that's enough to start.</p>
               <div class="number-slot" data-demo-slot>
                 <div class="slot-label">Prefer to hear her first?</div>
                 <div class="slot-number" data-demo-number><a href="tel:+441270433705" style="color:inherit;text-decoration:none">01270 433705</a></div>
                 <div class="slot-note">The demo line is live — ring it and book a pretend job.</div>
               </div>
             </div>
-            <form class="enq" id="enqForm" novalidate>
+            <form class="enq" id="enqForm" action="https://formsubmit.co/ajax/peaklinedigitaluk@gmail.com" method="POST" novalidate>
+              <input type="hidden" name="_subject" value="New enquiry from the Peak Line Digital website" />
+              <input type="hidden" name="_template" value="table" />
+              <input type="hidden" name="_captcha" value="false" />
+              <input type="text" name="_honey" style="display:none" tabindex="-1" autocomplete="off" />
               <div class="two">
                 <div class="field">
                   <label for="f-name">Your name</label>
@@ -691,19 +696,26 @@
                 </div>
               </div>
               <div class="field">
+                <label for="f-missed">Roughly how many calls do you miss in a week? <span style="color:var(--ink-3);font-weight:400">(optional)</span></label>
+                <select id="f-missed" name="missed_calls">
+                  <option value="">Choose…</option>
+                  <option>0–2</option>
+                  <option>3–5</option>
+                  <option>6–10</option>
+                  <option>More than 10</option>
+                  <option>Not sure</option>
+                </select>
+              </div>
+              <div class="field">
                 <label for="f-msg">Anything we should know? <span style="color:var(--ink-3);font-weight:400">(optional)</span></label>
                 <textarea id="f-msg" name="message" placeholder="e.g. We miss most calls after 5pm and on Saturdays…"></textarea>
               </div>
               <div>
-                <button class="btn btn-primary" type="submit" style="width:100%">Write my enquiry</button>
+                <button class="btn btn-primary" type="submit" id="enqSubmit" style="width:100%">Send my enquiry</button>
               </div>
-              <div class="enq-out" id="enqOut">
-                <label for="enqText" style="display:block;font-weight:600;font-size:14.5px;margin-bottom:6px">Your enquiry, ready to send</label>
-                <textarea id="enqText" readonly></textarea>
-                <div class="copy-row">
-                  <button class="btn btn-ghost btn-small" type="button" id="copyBtn">Copy enquiry</button>
-                  <span class="copy-status" id="copyStatus" role="status"></span>
-                </div>
+              <div class="enq-status" id="enqStatus" role="status"></div>
+              <div class="enq-out" id="enqSent">
+                <p><strong>Sent — thank you.</strong> We’ll reply in writing, usually the same working day.</p>
               </div>
             </form>
           </div>
@@ -813,52 +825,43 @@
           });
         });
 
-        /* ----- enquiry composer ----- */
+        /* ----- enquiry sender (FormSubmit) ----- */
         var form = document.getElementById("enqForm");
-        var out = document.getElementById("enqOut");
-        var outText = document.getElementById("enqText");
-        var copyStatus = document.getElementById("copyStatus");
+        var status = document.getElementById("enqStatus");
+        var sent = document.getElementById("enqSent");
+        var submitBtn = document.getElementById("enqSubmit");
         form.addEventListener("submit", function (e) {
           e.preventDefault();
           var name = document.getElementById("f-name").value.trim();
           var business = document.getElementById("f-business").value.trim();
           var trade = document.getElementById("f-trade").value;
           var phone = document.getElementById("f-phone").value.trim();
-          var msg = document.getElementById("f-msg").value.trim();
           if (!name || !business || !trade || !phone) {
-            copyStatus.textContent = "";
-            out.classList.remove("show");
+            status.textContent = "Please fill in your name, business name, trade and best number, then press send again.";
             var firstMissing = !name ? "f-name" : !business ? "f-business" : !trade ? "f-trade" : "f-phone";
             document.getElementById(firstMissing).focus();
             return;
           }
-          var lines = [
-            "Hello Peak Line Digital,",
-            "",
-            "I'd like to enquire about the receptionist for my business.",
-            "",
-            "Name: " + name,
-            "Business: " + business,
-            "Trade: " + trade,
-            "Best number: " + phone
-          ];
-          if (msg) { lines.push("", msg); }
-          lines.push("", "Thanks, " + name);
-          outText.value = lines.join("\n");
-          out.classList.add("show");
-          copyStatus.textContent = "";
-          outText.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "nearest" });
-        });
-        document.getElementById("copyBtn").addEventListener("click", function () {
-          outText.select();
-          function done() { copyStatus.textContent = "Copied — ready to paste and send."; }
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(outText.value).then(done, function () {
-              document.execCommand("copy"); done();
+          status.textContent = "Sending…";
+          submitBtn.disabled = true;
+          submitBtn.textContent = "Sending…";
+          fetch(form.action, { method: "POST", body: new FormData(form), headers: { "Accept": "application/json" } })
+            .then(function (r) { return r.json().then(function (j) { return { ok: r.ok && (j.success === true || j.success === "true"), data: j }; }); })
+            .then(function (res) {
+              if (res.ok) {
+                form.classList.add("sent");
+                sent.classList.add("show");
+                status.textContent = "";
+                sent.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "nearest" });
+              } else {
+                throw new Error("send failed");
+              }
+            })
+            .catch(function () {
+              submitBtn.disabled = false;
+              submitBtn.textContent = "Send my enquiry";
+              status.textContent = "That didn't send — please try again, or ring the demo line on 01270 433705.";
             });
-          } else {
-            document.execCommand("copy"); done();
-          }
         });
       })();
     </script>
